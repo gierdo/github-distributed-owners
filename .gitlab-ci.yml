@@ -1,0 +1,32 @@
+default:
+  tags:
+    - shared-runners-open-beta
+
+stages:
+  - build
+
+image: docker:29.0.2-cli
+
+variables:
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_TLS_VERIFY: 1
+  DOCKER_CERT_PATH: "${DOCKER_TLS_CERTDIR}/client"
+
+services:
+  - name: docker:29.0.2-dind
+
+build-image:
+  stage: build
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+  script:
+    - |
+      export IMAGE="${CI_REGISTRY_IMAGE}/github-distributed-owners"
+      TAGS="--tag $IMAGE:$CI_COMMIT_SHORT_SHA"
+      TAGS="$TAGS --tag $IMAGE:$CI_COMMIT_REF_SLUG"
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        TAGS="$TAGS --tag $IMAGE:$CI_COMMIT_TAG"
+      fi
+      docker build $TAGS .
+      docker push $IMAGE --all-tags
